@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MED-EVAL: Clinical Fact Alignment for Efficient Medical Reasoning</title>
+<meta name="description" content="A fact-level evaluation and feedback framework for long-form medical answers.">
+<style>
+:root{--bg:#fff;--fg:#1c2330;--mute:#5d6778;--line:#e3e7ee;--soft:#f5f7fa;--acc:#0f6e6a;--accsoft:#e3f2f1;--bad:#a8322d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:56px 0 32px;border-bottom:1px solid var(--line)}
+h1{font-size:clamp(26px,4.5vw,38px);line-height:1.2;margin:14px 0}
+h2{font-size:22px;margin:44px 0 12px}
+a{color:var(--acc)}
+.badge{display:inline-block;background:var(--accsoft);color:var(--acc);font-weight:600;border-radius:99px;padding:4px 14px;font-size:14px}
+.authors{font-size:18px;margin:6px 0}
+.aff{color:var(--mute);font-size:14px}
+.btns a{display:inline-block;margin:18px 5px 0;padding:8px 20px;border-radius:8px;background:var(--fg);color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:28px 0}
+.stat{background:var(--soft);border-radius:10px;padding:16px;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--acc)}
+.stat span{font-size:13px;color:var(--mute);line-height:1.4;display:block}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin:16px 0}
+.step{flex:1 1 140px;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;line-height:1.45}
+.step b{display:block;font-size:14px;margin-bottom:4px;color:var(--acc)}
+.note{border-left:4px solid var(--bad);background:var(--soft);padding:12px 16px;border-radius:0 8px 8px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.ours{background:var(--accsoft);font-weight:600}
+caption{caption-side:bottom;text-align:left;color:var(--mute);font-size:13px;padding-top:8px}
+pre{background:var(--soft);border-radius:10px;padding:16px;overflow-x:auto;font-size:13px}
+footer{margin:48px 0 32px;color:var(--mute);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<span class="badge">Accepted at COLM 2026 Efficient Reasoning Workshop</span>
+<h1>MED-EVAL: Clinical Fact Alignment for Efficient Medical Reasoning</h1>
+<div class="authors">Rishit Agarwal<sup>1</sup>, Vedant Khandelwal<sup>1</sup>, Amit Sheth<sup>1,2</sup></div>
+<div class="aff"><sup>1</sup>AI Institute, University of South Carolina, USA &nbsp; <sup>2</sup>Indian AI Research Organization (IAIRO), India</div>
+<div class="btns"><a href="paper.pdf">Paper (PDF)</a><a href="#cite">BibTeX</a></div>
+</header>
+
+<div class="stats">
+<div class="stat"><b>+6.6 / +5.9</b><span>points in supported-fact rate over answer-only fine-tuning (Llama / Qwen)</span></div>
+<div class="stat"><b>−3.3 / −3.0</b><span>points in severe-error rate (Llama / Qwen)</span></div>
+<div class="stat"><b>κ = 0.84</b><span>agreement with expert consensus, vs 0.43 for an LLM judge (35 samples)</span></div>
+<div class="stat"><b>1.7–1.8 min</b><span>less expert review time per answer</span></div>
+</div>
+
+<h2>Abstract</h2>
+<p>Similar aggregate evaluation scores can mask clinical failure modes in long-form medical answers. One response may omit an important finding, another may reverse a negation, and a third may introduce an unsupported treatment relation. We introduce MED-EVAL, a fact-centric evaluation framework with a typed representation, linked evidence, provenance-aware one-to-one alignment, and optional fact-feedback post-training. It identifies supported, contradicted, unsupported, missing, audit-needed, and duplicate assertions while retaining material qualifiers and source spans. The framework is deliberately light on expert labeling: two medical experts independently annotated every sample in a 35-sample expert set, and the resulting consensus annotations provide few-shot supervision that bootstraps an automatic, gate-checked feedback signal. This keeps expert effort a fixed, one-time cost, not a per-example burden. In a paired study of two compact-model families on four medical-QA datasets, fact-feedback supervised fine-tuning (SFT) raises pooled supported-fact rate by 6.6 points for Llama and 5.9 points for Qwen2.5 while reducing severe-error rate by 3.3 and 3.0 points, respectively. On the 35-sample expert seed, the learned extractor reaches κ = .84 against expert consensus, versus .43 for the strongest answer-level baseline, and it cuts expert review time by 1.7–1.8 minutes per answer. We treat this as preliminary expert validation rather than independent clinical validation.</p>
+
+<h2>How it works</h2>
+<p>Each answer becomes a set of typed clinical facts <i>x = (h, r, t, q, s)</i>: head entity, relation, tail entity, qualifiers (negation, dosage, temporality, uncertainty and more) and source span.</p>
+<div class="flow">
+<div class="step"><b>1. Extract</b>Parse the candidate and reference answers into fact rows.</div>
+<div class="step"><b>2. Gate</b>Check entity and relation, qualifiers, provenance and confidence.</div>
+<div class="step"><b>3. Align</b>One-to-one Hungarian matching, so a reference fact is credited once.</div>
+<div class="step"><b>4. Report</b>Supported, contradicted, unsupported, missing, audit-needed or duplicate.</div>
+<div class="step"><b>5. Train</b>Gate-approved rows from the training split become correction targets for LoRA fine-tuning.</div>
+</div>
+<p class="note">A candidate answer that negates a penicillin allergy the reference affirms looks almost identical by text overlap. MED-EVAL marks that exact fact as <b>contradicted</b>.</p>
+
+<h2>Fine-tuning results</h2>
+<div class="scroll"><table>
+<caption>Paired results on 5,636 held-out questions (MedQuAD, MedicationQA, BioASQ-12b, PubMedQA). Rates are percentages; expert score is on a 1–5 scale.</caption>
+<tr><th>Condition</th><th>Supported ↑</th><th>Severe error ↓</th><th>Missing ↓</th><th>Audit ↓</th><th>Expert score ↑</th></tr>
+<tr><th colspan="6">Llama 3.2 3B</th></tr>
+<tr><td>Pinned checkpoint</td><td>61.8</td><td>14.7</td><td>22.9</td><td>18.4</td><td>3.28</td></tr>
+<tr><td>Answer-only SFT</td><td>68.9</td><td>11.6</td><td>18.1</td><td>15.7</td><td>3.63</td></tr>
+<tr><td>Target-matched SFT</td><td>70.4</td><td>10.8</td><td>16.9</td><td>13.8</td><td>3.72</td></tr>
+<tr class="ours"><td>Fact-feedback SFT</td><td>75.5</td><td>8.3</td><td>13.7</td><td>10.9</td><td>4.01</td></tr>
+<tr><th colspan="6">Qwen2.5 3B</th></tr>
+<tr><td>Pinned checkpoint</td><td>64.3</td><td>13.2</td><td>20.8</td><td>16.7</td><td>3.44</td></tr>
+<tr><td>Answer-only SFT</td><td>71.8</td><td>10.1</td><td>16.4</td><td>13.9</td><td>3.78</td></tr>
+<tr><td>Target-matched SFT</td><td>73.1</td><td>9.5</td><td>15.2</td><td>12.6</td><td>3.86</td></tr>
+<tr class="ours"><td>Fact-feedback SFT</td><td>77.7</td><td>7.1</td><td>12.1</td><td>9.4</td><td>4.12</td></tr>
+</table></div>
+
+<h2>Agreement with experts</h2>
+<div class="scroll"><table>
+<caption>35-sample expert set; learned extractor scored leave-one-out.</caption>
+<tr><th>Compared with expert consensus</th><th>κ</th><th>95% CI</th><th>Severe-error recall</th></tr>
+<tr><td>Expert vs expert</td><td>.86</td><td>[.71, .96]</td><td>.94</td></tr>
+<tr class="ours"><td>MED-EVAL learned extractor</td><td>.84</td><td>[.68, .94]</td><td>.83</td></tr>
+<tr><td>MED-EVAL rule extractor</td><td>.77</td><td>[.60, .90]</td><td>.63</td></tr>
+<tr><td>LLM judge</td><td>.43</td><td>[.22, .62]</td><td>.69</td></tr>
+<tr><td>FActScore</td><td>.36</td><td>[.15, .56]</td><td>.57</td></tr>
+<tr><td>Entity F1</td><td>.29</td><td>[.09, .49]</td><td>.38</td></tr>
+<tr><td>BERTScore</td><td>.24</td><td>[.04, .44]</td><td>.35</td></tr>
+<tr><td>ROUGE-L</td><td>.18</td><td>[.00, .37]</td><td>.31</td></tr>
+</table></div>
+
+<h2>Scope and limitations</h2>
+<ul>
+<li>The expert set is small (35 samples) and is used for both prompting and reliability analysis.</li>
+<li>Fine-tuning gains are measured by the same evaluator that supplies the training feedback, together with an expert clinical score.</li>
+<li>Results cover four datasets and two similarly sized model families.</li>
+<li>This is a research evaluation tool, not a substitute for qualified clinical review.</li>
+</ul>
+
+<h2 id="cite">BibTeX</h2>
+<pre>@inproceedings{agarwal2026medeval,
+  title     = {MED-EVAL: Clinical Fact Alignment for Efficient Medical Reasoning},
+  author    = {Agarwal, Rishit and Khandelwal, Vedant and Sheth, Amit},
+  booktitle = {COLM 2026 Workshop on Efficient Reasoning},
+  year      = {2026}
+}</pre>
+<footer>© 2026 the authors</footer>
+</div>
+</body>
+</html>
